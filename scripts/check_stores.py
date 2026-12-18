@@ -19,6 +19,7 @@ from pathlib import Path
 MIN_STORES = 400
 MIN_RATIO = 0.9          # of the previous count
 MAX_NO_COORDS = 0.15
+MAX_NO_PASSWORDS = 0.05
 LAT, LNG = (21, 26.5), (118, 122.5)
 
 
@@ -51,14 +52,18 @@ def hard_checks(stores, old):
 
     for s in stores:
         pws = s["passwords"]
-        if not pws:
-            errors.append(f"{s['name']}: no password candidates")
         for p in pws:
             if not (isinstance(p, str) and p.isascii() and p.isdigit() and 8 <= len(p) <= 63):
                 errors.append(f"{s['name']}: bad password candidate (not 8-63 digits)")
         lat, lng = s["lat"], s["lng"]
         if not (lat == 0 and lng == 0) and not (LAT[0] < lat < LAT[1] and LNG[0] < lng < LNG[1]):
             errors.append(f"{s['name']}: coordinates outside Taiwan ({lat}, {lng})")
+
+    # Stores with no phone number have no candidates by design (the user types the posted
+    # password), but a scraper break would empty most of them, so cap the share.
+    no_pw = sum(1 for s in stores if not s["passwords"])
+    if stores and no_pw / len(stores) > MAX_NO_PASSWORDS:
+        errors.append(f"{no_pw}/{len(stores)} stores without password candidates (> {MAX_NO_PASSWORDS:.0%})")
 
     no_coords = sum(1 for s in stores if s["lat"] == 0 and s["lng"] == 0)
     if stores and no_coords / len(stores) > MAX_NO_COORDS:

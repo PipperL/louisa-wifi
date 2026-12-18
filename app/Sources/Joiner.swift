@@ -106,6 +106,9 @@ final class Joiner {
             }
             let remembered = password == nil ? self.learnedPasswords(nets.bssids, store: store.name) : []
             let tried = password.map { [$0] } ?? remembered + store.passwords
+            if tried.isEmpty {
+                return self.report(.failed("\(store.name)沒有密碼資料，請從 ☕ 選單選「輸入密碼…」"), notify: true)
+            }
             for pw in unique(tried) {
                 guard self.current(e) else { return }
                 if self.join(i, nets.best, pw, self.describe(pw, store: store.name, learned: remembered.contains(pw))) {

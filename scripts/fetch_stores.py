@@ -2,7 +2,11 @@
 """Scrape every Louisa Coffee store from louisacoffee.co and write data/stores.json.
 
 Each store gets a list of Wi-Fi password candidates derived from its phone number.
-The app tries them in order, so put the most likely first.
+The app tries them in order, so put the most likely first. A store with no phone
+number gets none; the user types the password posted in the store.
+
+data/extra_stores.json adds stores that the site does not list. When the site
+lists a store with the same name, the site's entry is used.
 """
 import html
 import json
@@ -16,6 +20,7 @@ URL = "https://www.louisacoffee.co/visit_result"
 # One query never returns everything, so union a few broad ones.
 QUERIES = [("name", "門市"), ("address", "路"), ("address", "街"), ("address", "號"), ("name", "")]
 OUT = Path(__file__).resolve().parent.parent / "data" / "stores.json"
+EXTRA = OUT.parent / "extra_stores.json"
 
 
 def fetch(field, value):
@@ -80,13 +85,12 @@ def main():
         for s in found:
             stores.setdefault(s["name"], s)
         print(f"{field}={value!r}: {len(stores)} stores so far", file=sys.stderr)
+    for s in json.loads(EXTRA.read_text(encoding="utf-8")):
+        stores.setdefault(s["name"], s)
 
     out = []
     for s in sorted(stores.values(), key=lambda s: s["name"]):
         pw = passwords(s["phone"])
-        if not pw:
-            print(f"skip {s['name']}: no usable phone ({s['phone']!r})", file=sys.stderr)
-            continue
         if not (21 < s["lat"] < 26.5 and 118 < s["lng"] < 122.5):
             s["lat"] = s["lng"] = 0.0  # unknown; still searchable by name
         out.append({"name": s["name"], "address": s["address"], "phone": s["phone"],
@@ -94,7 +98,9 @@ def main():
 
     OUT.write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     missing = sum(1 for s in out if not s["lat"])
-    print(f"wrote {len(out)} stores to {OUT} ({missing} without coordinates)", file=sys.stderr)
+    no_pw = sum(1 for s in out if not s["passwords"])
+    print(f"wrote {len(out)} stores to {OUT} ({missing} without coordinates, {no_pw} without passwords)",
+          file=sys.stderr)
 
 
 if __name__ == "__main__":

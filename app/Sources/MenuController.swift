@@ -176,6 +176,8 @@ final class MenuController: NSObject, NSMenuDelegate {
 
     @objc private func connect(_ sender: NSMenuItem) {
         guard let name = sender.representedObject as? String, let store = Stores.named(name) else { return }
+        // No phone number on the official site and never joined: only the posted password can work.
+        if store.passwords.isEmpty && !Joiner.shared.knownStores().contains(name) { return enterPassword(sender) }
         Joiner.shared.connect(to: store)
     }
 
