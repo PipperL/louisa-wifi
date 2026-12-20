@@ -90,6 +90,8 @@ enum StoreCheck {
     static let minStores = 400
     static let minRatio = 0.9
     static let maxNoCoords = 0.15
+    /// Stores with no phone have no candidates (the user types the password); a scraper break would empty most.
+    static let maxNoPasswords = 0.05
 
     static func validate(_ data: Data, meta: StoreMeta, previousCount: Int?) -> Result<[Store], Failure> {
         func fail(_ s: String) -> Result<[Store], Failure> { .failure(Failure(text: s)) }
@@ -105,7 +107,6 @@ enum StoreCheck {
         let names = stores.map { $0.name.trimmingCharacters(in: .whitespaces) }
         guard !names.contains(""), Set(names).count == names.count else { return fail("門市名稱空白或重複") }
         for s in stores {
-            guard !s.passwords.isEmpty else { return fail("\(s.name) 沒有密碼候選") }
             for p in s.passwords where !(8...63).contains(p.count) || !p.allSatisfy({ $0.isASCII && $0.isNumber }) {
                 return fail("\(s.name) 的密碼候選格式不正確")
             }
@@ -116,6 +117,8 @@ enum StoreCheck {
         }
         let noCoords = stores.filter { $0.lat == 0 && $0.lng == 0 }.count
         guard Double(noCoords) <= maxNoCoords * Double(stores.count) else { return fail("沒有座標的門市太多") }
+        let noPasswords = stores.filter { $0.passwords.isEmpty }.count
+        guard Double(noPasswords) <= maxNoPasswords * Double(stores.count) else { return fail("沒有密碼候選的門市太多（\(noPasswords) 間）") }
         return .success(stores)
     }
 }
