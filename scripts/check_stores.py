@@ -91,8 +91,9 @@ def soft_checks(stores, old):
            if re.search(r"#|分機|ext|轉|/|、|,", s["phone"], re.I) or re.sub(r"\D", "", s["phone"]).startswith("09")]
     notes.append(("電話格式不標準（分機、手機、多支號碼）", odd))
     notes.append(("沒有座標", [s["name"] for s in stores if s["lat"] == 0 and s["lng"] == 0]))
-    dup_phone = [p for p, c in Counter(s["phone"] for s in stores).items() if c > 1]
+    dup_phone = [p for p, c in Counter(s["phone"] for s in stores if s["phone"].strip()).items() if c > 1]
     notes.append(("電話重複", dup_phone))
+    notes.append(("沒有電話（沒有候選密碼，要手動輸入）", [s["name"] for s in stores if not s["phone"].strip()]))
     return notes
 
 
